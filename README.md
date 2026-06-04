@@ -1,52 +1,96 @@
 # repo-security-review
 
-A skill for auditing GitHub repositories before installing them. Reviews install scripts, source code, and dependencies for data exfiltration, malicious code, or suspicious behavior, then returns a clear verdict (Safe / Caution / Unsafe) with a recommendation.
+> A skill that audits a GitHub repository for malicious code, data exfiltration, or sketchy behavior **before you install it.**
 
-Works with any AI coding agent that supports skills — Claude Code, Codex, OpenCode, Cursor, and 30+ others via [Skillfish](https://skill.fish).
+Paste any GitHub URL into your AI coding agent and ask "is this safe to install?" — the skill walks through the repo's install scripts, source, and dependencies and returns a clear verdict (Safe / Caution / Unsafe) with a concrete recommendation.
+
+Works in **Claude Code**, **Codex**, **OpenCode**, **Cursor**, and 30+ other AI coding agents.
+
+---
 
 ## Install
+
+### Recommended (one command, works everywhere)
 
 ```bash
 npx skillfish add TheGrowthShortcut-AI-Builders/repo-security-review
 ```
 
-Skillfish auto-detects your tool (Claude Code, Codex, OpenCode, etc.) and installs to the right location.
+[Skillfish](https://skill.fish) auto-detects which agent you're using and writes the skill to the right location. No flags, no config — just run it.
 
-### Native Claude Code install
+### Manual install (Claude Code)
 
-If you'd rather skip Skillfish and just drop the files in directly:
+If you'd rather skip Skillfish:
 
 ```bash
-git clone https://github.com/TheGrowthShortcut-AI-Builders/repo-security-review.git ~/.claude/skills/repo-security-review
+git clone https://github.com/TheGrowthShortcut-AI-Builders/repo-security-review.git \
+  ~/.claude/skills/repo-security-review
 ```
 
-## Usage
+For Codex and OpenCode the install path differs by version — Skillfish handles that automatically, so the one-command path above is the safer route for those.
 
-Once installed, just ask your agent things like:
+---
 
-- "Is this repo safe to install? https://github.com/some/repo"
-- "Review this install script before I run it"
-- "Audit this dependency tree for anything sketchy"
+## How to use it
 
-The skill triggers automatically on phrases like *"is this safe"*, *"check this repo"*, *"audit this code"*, *"is this sketchy"*.
+Once installed, the skill triggers automatically when you ask your agent about repo safety. Examples:
+
+```
+You: Is this safe to install? https://github.com/some-user/some-tool
+You: Check this repo before I run the installer
+You: Audit this code for anything sketchy
+You: Review this install script
+```
+
+The agent fetches the repo, runs through the audit workflow, and returns a structured verdict.
+
+---
 
 ## What it checks
 
-- **Install scripts** — `curl | bash` from unknown hosts, eval of remote code, env var harvesting, shell-profile injection
-- **Source code** — base64 payloads, reads of `~/.ssh` / `~/.aws` / browser data, obfuscated logic, phone-home behavior
-- **Dependencies** — analytics/telemetry packages, typosquatting, suspicious postinstall hooks, GitHub-URL deps instead of registry
+**Install scripts**
+- `curl | bash` from non-official hosts
+- Remote-code execution (`eval $(curl ...)`)
+- Shell profile injection (`.bashrc`, `.zshrc`)
+- Environment variable harvesting (`$AWS_SECRET`, `$GITHUB_TOKEN`)
+- Hidden file creation outside install scope
 
-See [`references/red-flags.md`](references/red-flags.md) for the full pattern catalog.
+**Source code**
+- Base64-encoded payloads
+- Reads of `~/.ssh`, `~/.aws`, browser data, credentials
+- Obfuscated logic, dynamic `eval`/`exec`
+- Phone-home / analytics endpoints
+- Hardcoded IPs, dynamic DNS, URL shorteners
 
-## Output
+**Dependencies**
+- `analytics` / `tracking` / `telemetry` packages
+- Typosquatted names (`lodahs` vs `lodash`)
+- Suspicious `postinstall` hooks
+- GitHub-URL deps instead of registry deps
+- Recently created or low-download packages
+
+Full pattern catalog: [`references/red-flags.md`](references/red-flags.md).
+
+---
+
+## Sample output
 
 ```
-## Security Review Summary: [Project]
+## Security Review Summary: example-tool
 
 ### ✅ Install Script - CLEAN
-### ⚠️ Application Code - SUSPICIOUS
-### ✅ Dependencies - CLEAN
+Only copies local files into ~/.config/example. No network calls, no eval,
+no shell profile modification.
 
-### Assessment
-[Verdict + recommendation]
+### ⚠️ Application Code - SUSPICIOUS
+Reads ~/.ssh/id_rsa during first-run telemetry init (see src/init.js:42).
+
+### ✅ Dependencies - CLEAN
+All deps from npm registry, no typosquats, no postinstall hooks.
+
+### Assessment: CAUTION
+The install script is safe but the runtime behavior reads SSH keys without
+a documented reason. Recommend: install in a sandbox, or skip until the
+maintainer explains src/init.js:42.
 ```
+
