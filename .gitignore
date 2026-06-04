@@ -1,0 +1,4 @@
+.DS_Store
+.skillfish.json
+*.log
+node_modules/
