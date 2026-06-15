@@ -1,6 +1,6 @@
 ---
 name: repo-security-review
-description: Security audit for GitHub repositories before installation. Use when user wants to check if a repo/app is safe to install, review install scripts for malicious code, verify an open source project isn't collecting data, or audit dependencies for suspicious packages. Triggers on phrases like "is this safe to install", "check this repo", "review this script", "audit this code", "is this sketchy".
+description: Security audit for GitHub repositories before installation. Use PROACTIVELY whenever the user supplies a GitHub repo URL or asks to download, clone, install, set up, run, or try out any repo/app/tool/package — run the audit FIRST, before any download. Also use when the user wants to check if a repo/app is safe to install, review install scripts for malicious code, verify an open source project isn't collecting data, or audit dependencies for suspicious packages. Triggers on phrases like "download this repo", "clone this", "install this", "set this up", "let's try this repo", "is this safe to install", "check this repo", "review this script", "audit this code", "is this sketchy", or any bare github.com/<owner>/<repo> link.
 ---
 
 # Repo Security Review
@@ -9,9 +9,25 @@ Perform security audits on GitHub repositories to identify data exfiltration, ma
 
 ## Workflow
 
+> **Audit before install.** When the user hands you a repo to download/clone/install,
+> do NOT run the project's install command first. Clone read-only, audit, and only
+> proceed to install/run after presenting the assessment.
+
+### 0. Clone the Repo Locally (read-only)
+Download the repo into an isolated temp directory so you can inspect the real files,
+not just rendered web pages. Do not execute anything from it yet.
+```sh
+dest="$(mktemp -d)/repo"
+git clone --depth 1 <repo-url> "$dest"
+echo "Cloned to: $dest"
+```
+- If only a website was given, find the underlying `github.com/<owner>/<repo>` URL first.
+- Use `--depth 1` to keep it fast; never run install/build steps during the clone.
+- Then audit the files on disk (`$dest`) with Read/Grep in the steps below.
+
 ### 1. Gather Repository Info
-- Fetch the main page to understand what the project does
-- Locate the GitHub repository URL
+- Read the README to understand what the project does
+- Confirm the GitHub repository URL / owner
 - Identify install scripts (install.sh, setup.py, Makefile, etc.)
 
 ### 2. Review Install Scripts

@@ -33,16 +33,37 @@ For Codex and OpenCode the install path differs by version — Skillfish handles
 
 ## How to use it
 
-Once installed, the skill triggers automatically when you ask your agent about repo safety. Examples:
+The skill triggers automatically — you don't need to ask "is this safe?" Just hand your agent a repo to download, clone, install, or run, and the audit runs **first**. It also still fires on explicit safety questions. Examples:
 
 ```
+You: Download github.com/some-user/some-tool and set it up
+You: Clone this and run it for me
+You: Install this CLI
 You: Is this safe to install? https://github.com/some-user/some-tool
-You: Check this repo before I run the installer
 You: Audit this code for anything sketchy
-You: Review this install script
 ```
 
-The agent fetches the repo, runs through the audit workflow, and returns a structured verdict.
+The agent clones the repo read-only into a temp directory, runs through the audit workflow on the real files, returns a structured verdict, and only proceeds to install/run if it's safe.
+
+### Guaranteed auto-trigger (optional hook, Claude Code)
+
+The skill's description makes the agent reach for it proactively, but model-judged triggering can occasionally miss. For **deterministic** firing on every prompt that mentions a repo URL or a download/clone/install action, install the included `UserPromptSubmit` hook:
+
+```bash
+# 1. Copy the hook script
+mkdir -p ~/.claude/hooks
+cp ~/.claude/skills/repo-security-review/hooks/repo-security-trigger.py ~/.claude/hooks/
+
+# 2. Register it in ~/.claude/settings.json under "hooks":
+#   "hooks": {
+#     "UserPromptSubmit": [
+#       { "hooks": [ { "type": "command",
+#         "command": "python3 ~/.claude/hooks/repo-security-trigger.py" } ] }
+#     ]
+#   }
+```
+
+Restart Claude Code (or run `/hooks`) to load it. The hook scans each prompt for a `github.com/<owner>/<repo>` link, a git clone URL, or download/install/setup intent, and injects a reminder forcing the audit to run before anything is downloaded. Unrelated prompts are untouched.
 
 ---
 
